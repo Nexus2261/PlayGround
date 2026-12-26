@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Las Cenizas del Reino</title>
+<style>
+*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#101313;color:#e7dfc9;font-family:Georgia,'Times New Roman',serif}canvas{display:block;width:100%;height:100%;image-rendering:auto}
+#top{position:absolute;left:22px;top:16px;width:310px;text-shadow:0 2px 3px #000}.title{font-size:22px;letter-spacing:5px;text-transform:uppercase;color:#d4c8a4}.objective{margin-top:7px;font-size:14px;color:#eae1c3}.objective b{color:#b9c36b}
+#vital{position:absolute;left:22px;bottom:25px;width:220px}.label{font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#c9bea1}.bar{height:10px;margin-top:7px;border:1px solid #8d8063;background:#302e29}.fill{height:100%;width:100%;background:linear-gradient(90deg,#7e3328,#bd7048)}
+#ammo{position:absolute;right:25px;bottom:25px;text-align:right}.ammoBig{font-size:29px;line-height:1}.ammoBig span{color:#8f8a76;font-size:14px}
+#dialog{position:absolute;left:50%;bottom:42px;transform:translateX(-50%);width:min(520px,70vw);padding:12px 20px;text-align:center;background:linear-gradient(90deg,transparent,#171918d9 18%,#171918d9 82%,transparent);border-top:1px solid #625c4b;opacity:0;transition:.35s}.speaker{font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#aaa37f}.line{margin-top:5px;font-size:16px;font-style:italic}
+#controls{position:absolute;right:20px;top:18px;font-size:11px;color:#aaa591;text-align:right;line-height:1.8}kbd{border:1px solid #77715f;border-bottom-width:2px;padding:2px 5px;color:#ddd4b8;background:#252826}
+#touch{display:none}.touchbtn{position:absolute;width:70px;height:70px;border:1px solid #c9bda0;border-radius:50%;background:#1e2320aa;color:#e4dcc4;font-size:24px;user-select:none;touch-action:none}.left{left:20px;bottom:25px}.right{left:100px;bottom:25px}.attack{right:20px;bottom:25px}.dash{right:100px;bottom:25px;font-size:12px}
+#start{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,#3d3d32c7,#101313f2 70%);z-index:5}.panel{text-align:center;width:min(650px,88vw)}.crest{width:58px;height:58px;margin:auto;border:1px solid #8d8063;transform:rotate(45deg);display:grid;place-items:center}.crest:before{content:'†';transform:rotate(-45deg);font-size:38px;color:#b1a77f}.panel h1{font-weight:normal;font-size:clamp(31px,6vw,58px);letter-spacing:clamp(4px,1vw,10px);margin:32px 0 8px;text-transform:uppercase}.subtitle{color:#aaa27f;letter-spacing:5px;font-size:12px}.rule{width:180px;border-top:1px solid #77715f;margin:25px auto}.flavor{max-width:520px;margin:0 auto 28px;color:#cbc3aa;line-height:1.7;font-size:15px}button.play{border:1px solid #aaa180;background:#252823;color:#e7dfc4;padding:13px 34px;font:14px Georgia;letter-spacing:4px;text-transform:uppercase;cursor:pointer}button.play:hover{background:#404238}
+@media(max-width:800px){#controls{display:none}.title{font-size:17px}.objective{font-size:12px}#top{left:14px;top:10px;width:240px}#vital{left:14px;bottom:115px;width:140px}#ammo{right:14px;bottom:115px}#touch{display:block}#dialog{bottom:105px;width:78vw}.ammoBig{font-size:23px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="top"><div class="title">LAS CENIZAS</div><div class="objective"><b>●</b> <span id="task">Encuentra el faro de la capilla</span></div></div>
+<div id="controls"><kbd>A</kbd> <kbd>D</kbd> caminar &nbsp; <kbd>W</kbd> saltar<br><kbd>J</kbd> espada &nbsp; <kbd>K</kbd> impulso &nbsp; <kbd>SHIFT</kbd> correr</div>
+<div id="vital"><div class="label">Vigilia</div><div class="bar"><div id="hp" class="fill"></div></div></div>
+<div id="ammo"><div class="label">Armadura</div><div class="ammoBig" id="armor">3 <span>sellos</span></div></div>
+<div id="dialog"><div class="speaker" id="speaker">Ermitaño</div><div class="line" id="line">“Cuando el humo se disipa, queda el deber.”</div></div>
+<div id="touch"><button class="touchbtn left" data-key="a">←</button><button class="touchbtn right" data-key="d">→</button><button class="touchbtn dash" data-key="k">IMPULSO</button><button class="touchbtn attack" data-key="j">⚔</button></div>
+<div id="start"><div class="panel"><div class="crest"></div><h1>Las Cenizas</h1><div class="subtitle">DEL REINO CAÍDO</div><div class="rule"></div><p class="flavor">Tras treinta años de guerra, el último centinela cruza las tierras quemadas buscando encender la luz que guíe a los sobrevivientes.</p><button class="play" id="play">Comenzar peregrinaje</button></div></div>
+<script>
+const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');let W,H,ground,world=3900,playing=false,won=false,last=0,t=0;
+function resize(){W=canvas.width=innerWidth*devicePixelRatio;H=canvas.height=innerHeight*devicePixelRatio;canvas.style.width=innerWidth+'px';canvas.style.height=innerHeight+'px';ground=H*.74}addEventListener('resize',resize);resize();
+const keys={},player={x:180,y:0,vy:0,w:30,h:76,face:1,hp:100,armor:3,atk:0,inv:0,dash:0,run:false};player.y=ground-player.h;
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLower()) )e.prevent??e.preventDefault();if(e.key.toLowerCase()==='w'&&player.vy===0)player.vy=-11});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+document.querySelectorAll('.touchbtn').forEach(b=>{let k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.prevent();keys[k]=true;if(k==='a')keys.arrowleft=true;if(k==='d')keys.arrowright=true;if(k==='w')if(player.vy===0)player.vy=-11});b.addEventListener('pointerup',()=>{keys[k]=false})});
+const enemies=[{x:950,y:0,hp:2,dir:-1,alive:true},{x:1550,y:0,hp:2,dir:-1,alive:true},{x:2450,y:0,hp:3,dir:-1,alive:true},{x:3300,y:0,hp:3,dir:-1,alive:true}];enemies.forEach(e=>e.y=ground-e.h||ground-58);
+let fire=false,shrines=[{x:1200},{x:2850},{x:3550}],found=false;
+function drawSky(cam){let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#8b9384');g.addColorStop(.48,'#c1bea4');g.addColorStop(.75,'#8f8770');g.addColorStop(1,'#34372f');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ // sun
+ctx.fillStyle='#dbd2b0';ctx.globalAlpha=.38;ctx.beginPath();ctx.arc(W*.72,H*.19,90,0,7);ctx.fill();ctx.globalAlpha=1;
+ // far mountains
+ctx.fillStyle='#72796b';ctx.beginPath();ctx.moveTo(0,H*.68);for(let x=-200;x<W+300;x+=260){let wx=x+cam*.08;ctx.lineTo(wx,H*.43+((x/260%3)*18));ctx.lineTo(wx+130,H*.67)}ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
+ // castle silhouette
+ctx.fillStyle='#4d5147';ctx.beginPath();ctx.moveTo(0,H*.66);ctx.lineTo(W*.18,H*.66);ctx.lineTo(W*.18,H*.54);ctx.lineTo(W*.20,H*.54);ctx.lineTo(W*.20,H*.48);ctx.lineTo(W*.215,H*.48);ctx.lineTo(W*.215,H*.54);ctx.lineTo(W*.25,H*.54);ctx.lineTo(W*.25,H*.63);ctx.lineTo(W*.36,H*.63);ctx.lineTo(W*.36,H*.69);ctx.lineTo(W,H*.69);ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
+ // smoke
+ctx.fillStyle='#77786c';ctx.globalAlpha=.32;for(let i=0;i<7;i++){let x=((i*280-cam*.16)% (W+500))-100,y=H*.42-Math.sin(t*.0003+i)*25+i*8;ctx.beginPath();ctx.arc(x,y,18+i*3,0,7);ctx.fill()}ctx.globalAlpha=1;
+}
+function groundDraw(cam){ctx.fillStyle='#252922';ctx.fillRect(0,ground,W,H-ground);ctx.fillStyle='#47493e';ctx.fillRect(0,ground,W,12);for(let i=0;i<40;i++){let x=i*130-cam*.45%130;ctx.fillStyle=i%2?'#34372f':'#3d4034';ctx.beginPath();ctx.moveTo(x,ground);ctx.lineTo(x+25,ground-35-(i%4)*8);ctx.lineTo(x+55,ground);ctx.fill()} }
+function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
+function drawRuins(cam){for(let i=0;i<12;i++){let x=i*360+80-cam;if(x<-180||x>W+180)continue;let h=80+(i%3)*55;ctx.fillStyle='#45483e';ctx.fillRect(x,ground-h,55,h);ctx.fillStyle='#626257';ctx.fillRect(x-8,ground-h-18,70,18);ctx.fillStyle='#252a25';ctx.fillRect(x+18,ground-h+28,22,h-28); if(i%2===0){ctx.fillStyle='#4a4b41';ctx.beginPath();ctx.moveTo(x+55,ground-h+35);ctx.lineTo(x+95,ground-h+90);ctx.lineTo(x+95,ground);ctx.lineTo(x+55,ground);ctx.fill()}}}
+function drawCross(x,y){ctx.strokeStyle='#2b3029';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y-60);ctx.moveTo(x-18,y-38);ctx.lineTo(x+18,y-38);ctx.stroke();ctx.fillStyle='#a09b80';ctx.fillRect(x-4,y-58,8,58)}
+function drawTree(x,cam){let sx=x-cam;if(sx<-100||sx>W+100)return;ctx.fillStyle='#32352e';ctx.fillRect(sx-8,ground-95,16,95);ctx.fillStyle='#46493e';ctx.beginPath();ctx.arc(sx,ground-108,45,0,7);ctx.arc(sx-30,ground-82,38,0,7);ctx.arc(sx+32,ground-82,35,0,7);ctx.fill()}
+function drawPlayer(){let sx=player.x-camera,sy=player.y;ctx.save();ctx.translate(sx,sy);ctx.scale(player.face,1);ctx.fillStyle='#20241f';ctx.fillRect(-13,38,26,38);ctx.fillStyle='#77725f';ctx.fillRect(-17,32,34,10);ctx.fillStyle='#77725f';ctx.beginPath();ctx.arc(0,22,15,0,7);ctx.fill();ctx.fillStyle='#262924';ctx.fillRect(-12,0,24,22);ctx.fillStyle='#aaa17c';ctx.fillRect(-5,14,10,13);ctx.fillStyle='#4d5147';ctx.fillRect(-18,34,8,42);ctx.fillRect(10,34,8,42);ctx.strokeStyle='#aaa795';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-2,45);ctx.lineTo(25,43+(player.atk?18:0));ctx.stroke();ctx.restore()}
+function drawEnemy(e){if(!e.alive)return;let sx=e.x-camera,sy=e.y;ctx.fillStyle='#30322d';ctx.fillRect(sx-18,sy+18,36,45);ctx.fillStyle='#77715d';ctx.beginPath();ctx.arc(sx,sy+12,16,0,7);ctx.fill();ctx.fillStyle='#252824';ctx.fillRect(sx-11,sy+2,22,8);ctx.strokeStyle='#918973';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(sx,sy+28);ctx.lineTo(sx+e.dir*28,sy+52);ctx.stroke();for(let i=0;i<e.hp;i++)rect(sx-18+i*12,sy-16,9,3,'#9a9a7a')}
+function drawShrine(s){let sx=s.x-camera;if(sx<-150||sx>W+150)return;ctx.fillStyle='#34382f';ctx.fillRect(sx-70,ground-150,140,150);ctx.fillStyle='#777662';ctx.fillRect(sx-82,ground-160,164,16);ctx.fillRect(sx-58,ground-210,116,50);ctx.beginPath();ctx.moveTo(sx-58,ground-210);ctx.lineTo(sx,ground-245);ctx.lineTo(sx+58,ground-210);ctx.fill();ctx.fillStyle=fire&&Math.abs(player.x-s.x)<500?'#e6c06a':'#242820';ctx.fillRect(sx-18,ground-82,36,82);ctx.fillStyle='#e0b65c';ctx.globalAlpha=fire&&Math.abs(player.x-s.x)<500?.8:.2;ctx.beginPath();ctx.arc(sx,ground-104,18+Math.sin(t*.01)*4,0,7);ctx.fill();ctx.globalAlpha=1}
+let camera=0,dialogUntil=0;
+function showDialog(sp,line){document.querySelector('#speaker').textContent=sp;document.querySelector('#line').textContent='“'+line+'”';document.getElementById('dialog').style.opacity=1;dialogUntil=performance.now()+5000}
+function update(dt){if(!playing||won)return;t+=dt;let speed=(keys.shift?6:3.6);if(keys.d||keys.arrowright){player.x+=speed;player.face=1}if(keys.a||keys.arrowleft){player.x-=speed;player.face=-1}player.x=Math.max(30,Math.min(world-30,player.x));if(keys.w&&player.vy===0){}if(keys.k&&player.dash<=0){player.dash=500;player.vy=-7;showDialog('Centinela','El camino no perdona, pero yo tampoco.')}if(player.dash>0){player.x+=player.face*8;player.dash-=dt}if(keys.j&&player.atk<=0){player.atk=280;for(const e of enemies){if(e.alive&&Math.abs(e.x-player.x)<65&&Math.sign(e.x-player.x)==player.face){e.hp--;if(e.hp<=0)e.alive=false}}}player.atk=Math.max(0,player.atk-dt);player.inv=Math.max(0,player.inv-dt);
+ player.vy+=.55;player.y+=player.vy;if(player.y+player.h>ground){player.y=ground-player.h;player.vy=0}
+ for(const e of enemies){if(!e.alive)continue;let d=e.x-player.x;if(Math.abs(d)<280)e.dir=d>0?1:-1;if(Math.abs(d)<500)e.x+=e.dir*(.35+(1-Math.abs(d)/500)*1)}
+ for(const e of enemies){if(e.alive&&Math.abs(e.x-player.x)<38&&Math.abs(e.y-player.y)<70&&player.inv<=0&&player.dash<=0){player.hp-=12;player.inv=1200;if(player.armor>0)player.armor--;}}
+ if(player.hp<=0){player.hp=100;player.armor=3;player.x=180;showDialog('Voz','Aun queda ceniza para despertar.')}
+ camera+=(player.x-innerWidth*.38-camera)*.08;camera=Math.max(0,Math.min(world-innerWidth,camera));
+ let chapel=2850;if(Math.abs(player.x-chapel)<90&&!fire){fire=true;showDialog('Ermitaño','Que se vea la luz. Que vuelva el camino.');document.getElementById('task').textContent='Enciende el faro de la capilla'}
+ if(fire&&Math.abs(player.x-3550)<100&&!won){won=true;document.getElementById('task').textContent='El reino respira de nuevo';showDialog('Capilla','La última luz ha sido encendida.')}
+ document.getElementById('hp').style.width=Math.max(0,player.hp)+'%';document.getElementById('armor').innerHTML=player.armor+' <span>sellos</span>';if(performance.now()>dialogUntil)document.getElementById('dialog').style.opacity=0}
+function draw(){let cam=camera;drawSky(cam);drawRuins(cam);drawShrine(shrines[1]);drawShrine(shrines[2]);for(let i=0;i<10;i++)drawCross(i*410+210-cam,ground);for(let i=0;i<8;i++)drawTree(i*520+300-cam,cam);groundDraw(cam);for(const e of enemies)drawEnemy(e);drawPlayer();if(won){ctx.fillStyle='#e6dba855';ctx.fillRect(0,0,W,H)}requestAnimationFrame(loop)}
+function loop(now){let dt=Math.min(32,now-last||16);last=now;update(dt);draw()}
+addEventListener('keydown',e=>{if(e.key.toLowerCase()==='w'||e.key===' ')if(player.vy===0)player.vy=-11});
+document.getElementById('play').onclick=()=>{document.getElementById('start').style.display='none';playing=true;showDialog('Ermitaño','Cuando el humo se disipa, queda el deber.')};requestAnimationFrame(loop);
+</script>
+</body>
+</html>
